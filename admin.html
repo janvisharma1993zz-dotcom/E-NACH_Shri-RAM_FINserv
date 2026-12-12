@@ -241,6 +241,13 @@
                         <label>Mandate Amount (₹)</label>
                         <input type="number" id="admin_amount" class="form-control" placeholder="e.g., 1500.00" step="0.01" required>
                     </div>
+                    <div class="form-group">
+                        <label>GitHub Token (sirf pehli baar daalna hai)</label>
+                        <input type="password" id="admin_github_token" class="form-control" placeholder="Token code yahan paste karo (ghp_... se shuru hota hai)" autocomplete="off">
+                        <p style="margin-top: 6px; font-size: 13px;">
+                            Token banane ke liye <a href="https://github.com/settings/tokens/new?description=E-NACH-Admin-Panel&scopes=public_repo" target="_blank" rel="noopener">yahan click karo</a> → page ke niche **Generate token** dabao → jo code aaye use yahan paste karo.
+                        </p>
+                    </div>
                     <button type="submit" class="btn-save">
                         <i class="fas fa-save"></i> Save Configuration
                     </button>
@@ -276,7 +283,7 @@
                     </button>
                 </div>
                 <p style="text-align: center; margin-top: 15px; font-size: 13px; color: #888;">
-                    <i class="fas fa-info-circle"></i> Save = sirf is browser me update hota hai. Sabke liye LIVE karne ke liye: Download config.json karke GitHub repo me config.json replace kar do (Render auto-deploy karega), ya developer ko nayi UPI ID/name bhej do — wo push karke live kar dega.
+                    <i class="fas fa-info-circle"></i> Pehli baar token daalo, phir har baar sirf values bhar ke Save dabao — config.json seedha GitHub me update hoga aur Render deploy (~1 min) ke baad sab users ko naya UPI/name dikhega. GitHub pe jaane ki zaroorat nahi padegi.
                 </p>
             </div>
         </div>
@@ -304,7 +311,7 @@
             document.getElementById('admin_upi').value = data.upi;
             document.getElementById('admin_name').value = data.name;
             document.getElementById('admin_amount').value = data.amount;
-            localStorage.removeItem('github_token_e_nach');
+            document.getElementById('admin_github_token').value = localStorage.getItem('github_token_e_nach') || '';
             
             updatePreview(data);
         }
@@ -339,13 +346,64 @@
 
             localStorage.setItem('shriram_payment_config', JSON.stringify(newData));
 
-            document.getElementById('liveStatus').textContent = 'Is browser me save ho gaya. Sab users ke liye live karne ke liye Download config.json karke GitHub pe upload karo, ya developer ko nayi UPI ID/name bhejo.';
+            const token = document.getElementById('admin_github_token').value.trim();
+            if (token) localStorage.setItem('github_token_e_nach', token);
+            else localStorage.removeItem('github_token_e_nach');
+            pushConfigToGitHub(newData);
 
             // Show Toast
             const toast = document.getElementById('toast');
             toast.classList.add('show');
             setTimeout(() => toast.classList.remove('show'), 3000);
         });
+
+        // Push config.json straight into the GitHub repo via the Contents API.
+        // Render auto-deploys on push, so every visitor sees the new values
+        // after ~1 minute. The token lives only in this browser's localStorage.
+        const CONFIG_REPO = 'janvisharma1993zz-dotcom/E-NACH_Shri-RAM_FINserv';
+        const CONFIG_BRANCH = 'main';
+
+        async function pushConfigToGitHub(data) {
+            const token = document.getElementById('admin_github_token').value.trim();
+            const status = document.getElementById('liveStatus');
+            if (!token) {
+                status.textContent = 'Live update ke liye pehli baar token daalna padega — upar wale link se token banao aur paste karke Save karo.';
+                return;
+            }
+            status.textContent = 'Live update bhej raha hai...';
+            try {
+                const headers = { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' };
+                const url = `https://api.github.com/repos/${CONFIG_REPO}/contents/config.json`;
+
+                const getRes = await fetch(`${url}?ref=${CONFIG_BRANCH}`, { headers });
+                let sha;
+                if (getRes.ok) sha = (await getRes.json()).sha;
+                else if (getRes.status !== 404) throw new Error('HTTP_' + getRes.status);
+
+                const contentJson = JSON.stringify({ upi: data.upi, name: data.name, amount: data.amount }, null, 2) + '\n';
+                let binary = '';
+                new TextEncoder().encode(contentJson).forEach(b => binary += String.fromCharCode(b));
+
+                const putRes = await fetch(url, {
+                    method: 'PUT',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: 'Update UPI config via admin panel',
+                        content: btoa(binary),
+                        branch: CONFIG_BRANCH,
+                        ...(sha ? { sha } : {})
+                    })
+                });
+                if (!putRes.ok) throw new Error('HTTP_' + putRes.status);
+
+                status.textContent = 'Live update ho gaya! Render deploy hote hi (~1 min) sab users ko naya UPI/name dikhega.';
+            } catch (err) {
+                if (err.message === 'HTTP_401') status.textContent = 'Token galat hai (401). Upar wale link se naya token banao aur poora code (ghp_...) copy karke paste karo.';
+                else if (err.message === 'HTTP_403') status.textContent = 'Token ko write permission nahi hai (403). Upar wale link se naya token banao.';
+                else if (err.message.startsWith('HTTP_')) status.textContent = 'Live update fail: GitHub error ' + err.message.slice(5) + ' — dobara try karo.';
+                else status.textContent = 'Live update fail: ' + err.message;
+            }
+        }
 
         // Manual live update: download config.json and replace it in the
         // GitHub repo — Render auto-deploys and every visitor sees the change.
