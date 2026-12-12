@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Secure Digital E-Nach Registration for Shriram Finance Autopay">
+    <title>E-NACH | Shriram Finance</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --shriram-blue: #003366;
+            --shriram-orange: #f37021;
+            --shriram-light-blue: #e6eff8;
+            --text-dark: #2c3e50;
+            --text-light: #6c757d;
+            --success-green: #28a745;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background-color: #f8f9fa;
+            color: var(--text-dark);
+            line-height: 1.6;
+        }
+
+        /* --- HEADER --- */
+        header {
+            background: #fff;
+            border-bottom: 3px solid var(--shriram-orange);
+            padding: 15px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--shriram-blue);
+            letter-spacing: -0.5px;
+        }
+
+        .logo span { color: var(--shriram-orange); }
+
+        nav a {
+            margin-left: 25px;
+            text-decoration: none;
+            color: var(--shriram-blue);
+            font-weight: 600;
+            font-size: 14px;
+            transition: color 0.3s;
+        }
+
+        nav a:hover { color: var(--shriram-orange); }
+
+        /* --- MAIN CONTENT --- */
+        .hero-section {
+            padding: 50px 5% 80px 5%;
+            text-align: center;
+            background: linear-gradient(180deg, #ffffff 0%, var(--shriram-light-blue) 100%);
+        }
+
+        .hero-section h1 {
+            color: var(--shriram-blue);
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+
+        .hero-section p { color: var(--text-light); font-size: 16px; }
+
+        .nach-card {
+            background: white;
+            max-width: 420px;
+            margin: -60px auto 40px auto;
+            padding: 35px 30px;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,51,102,0.1);
+            border-top: 5px solid var(--shriram-blue);
+            position: relative;
+            z-index: 10;
+        }
+
+        .nach-card h2 {
+            color: var(--shriram-blue);
+            margin-top: 0;
+            margin-bottom: 5px;
+            font-size: 22px;
+        }
+
+        .subtitle { font-size: 14px; color: var(--text-light); margin-bottom: 25px; }
+
+        /* Loading Spinner */
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid var(--shriram-orange);
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .amount-display {
+            font-size: 36px;
+            font-weight: 800;
+            color: var(--shriram-blue);
+            margin: 20px 0;
+            letter-spacing: -1px;
+        }
+
+        .details-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px dashed #e0e0e0;
+            font-size: 14px;
+        }
+
+        .details-row:last-of-type { border-bottom: none; }
+        .details-row span { color: var(--text-light); }
+        .details-row strong { color: var(--text-dark); }
+
+        /* UPI Button */
+        .upi-btn {
+            background: linear-gradient(135deg, var(--shriram-orange), #d65a0f);
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 16px;
+            font-size: 16px;
+            font-weight: 700;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 4px 15px rgba(243, 112, 33, 0.3);
+        }
+
+        .upi-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(243, 112, 33, 0.4); }
+        .upi-btn:active { transform: translateY(0); }
+
+        /* Instruction Box */
+        .instruction-box {
+            display: none;
+            margin-top: 25px;
+            padding: 20px;
+            background-color: #f0f7ff;
+            border-left: 4px solid var(--shriram-blue);
+            border-radius: 8px;
+            color: var(--shriram-blue);
+            font-size: 14px;
+            animation: slideDown 0.4s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .instruction-header {
+            font-weight: 700;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .instruction-steps {
+            margin: 0 0 15px 0;
+            padding-left: 20px;
+            color: var(--text-dark);
+        }
+
+        .instruction-steps li { margin-bottom: 6px; }
+
+        .copy-btn {
+            background: white;
+            border: 1px solid var(--shriram-blue);
+            color: var(--shriram-blue);
+            padding: 8px 15px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .copy-btn:hover { background: var(--shriram-light-blue); }
+        
+        .copy-feedback {
+            display: none;
+            color: var(--success-green);
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 10px;
+        }
+
+        /* --- FOOTER --- */
+        footer {
+            background-color: var(--shriram-blue);
+            color: white;
+            padding: 50px 5% 20px 5%;
+        }
+
+        .footer-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
+        .footer-col h4 {
+            color: var(--shriram-orange);
+            margin-bottom: 20px;
+            font-size: 16px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .footer-col ul { list-style: none; padding: 0; margin: 0; }
+        .footer-col ul li { margin-bottom: 12px; }
+        .footer-col ul li a {
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            font-size: 14px;
+            transition: color 0.3s;
+        }
+        .footer-col ul li a:hover { color: white; }
+
+        .footer-bottom {
+            text-align: center;
+            padding-top: 25px;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            font-size: 13px;
+            color: rgba(255,255,255,0.6);
+        }
+
+        /* --- RESPONSIVE --- */
+        @media (max-width: 600px) {
+            .hero-section { padding-bottom: 60px; }
+            .nach-card { margin-top: -40px; padding: 25px 20px; }
+            .amount-display { font-size: 32px; }
+            nav { display: none; /* Hide nav links on very small screens for cleaner look */ }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="logo">SHRIRAM <span>FINANCE</span></div>
+        <nav>
+            <a href="#">Products</a>
+            <a href="#">Loans</a>
+            <a href="#">Contact</a>
+        </nav>
+    </header>
+
+    <!-- Hero -->
+    <div class="hero-section">
+        <h1>Digital E-NACH Registration</h1>
+        <p>Fast, Secure, and Paperless Autopay Setup</p>
+    </div>
+
+    <!-- E-Nach Card -->
+    <div class="nach-card">
+        <h2><i class="fas fa-sync-alt" style="color: var(--shriram-orange); margin-right: 8px;"></i>UPI E-NACH</h2>
+        <p class="subtitle">Set up your Autopay mandate instantly</p>
+        
+        <!-- Loading State -->
+        <div id="loading-state">
+            <div class="spinner"></div>
+            <p style="text-align: center; color: var(--text-light); font-size: 14px;">Fetching secure transaction details...</p>
+        </div>
+
+        <!-- Payment State -->
+        <div id="payment-area" style="display: none;">
+            <div class="amount-display">₹<span id="display-amount">0.00</span></div>
+            
+            <div class="details-row">
+                <span>Receiver</span>
+                <strong id="display-name">---</strong>
+            </div>
+            <div class="details-row">
+                <span>UPI ID</span>
+                <strong id="display-vpa">---</strong>
+            </div>
+            <div class="details-row">
+                <span>Purpose</span>
+                <strong>Autopay E-Nach Mandate</strong>
+            </div>
+            
+            <button class="upi-btn" onclick="payViaUPI()" aria-label="Pay with UPI App">
+                <i class="fas fa-mobile-alt"></i> Proceed to UPI App
+            </button>
+
+            <!-- Enhanced Instruction Message -->
+            <div id="instruction-box">
+                <div class="instruction-header">
+                    <i class="fas fa-shield-alt"></i> Secure Mandate Setup
+                </div>
+                <ul class="instruction-steps">
+                    <li>Your UPI app will open automatically.</li>
+                    <li>Review the mandate details and approve with your UPI PIN.</li>
+                    <li><strong>Note:</strong> A nominal ₹0.00 verification debit may occur as per NPCI guidelines, which is fully refundable.</li>
+                </ul>
+                <button class="copy-btn" onclick="copyVPA()" aria-label="Copy UPI ID">
+                    <i class="far fa-copy"></i> Copy UPI ID
+                </button>
+                <span id="copy-feedback" class="copy-feedback"><i class="fas fa-check"></i> Copied!</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+        <div class="footer-grid">
+            <div class="footer-col">
+                <h4>About Us</h4>
+                <ul>
+                    <li><a href="#">Our Story</a></li>
+                    <li><a href="#">Careers</a></li>
+                    <li><a href="#">Investor Relations</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Products</h4>
+                <ul>
+                    <li><a href="#">Two Wheeler Loans</a></li>
+                    <li><a href="#">Commercial Vehicle Loans</a></li>
+                    <li><a href="#">Personal Loans</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <h4>Customer Care</h4>
+                <ul>
+                    <li><a href="#">Find Branch</a></li>
+                    <li><a href="#">FAQs</a></li>
+                    <li><a href="#">Contact Us</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            &copy; <span id="current-year"></span> Shriram Finance Limited. All Rights Reserved.
+        </div>
+    </footer>
+
+    <script>
+    let upiData = {
+        vpa: '',
+        name: '',
+        amount: ''
+    };
+
+    const formatCurrency = (amount) => {
+        return parseFloat(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    };
+
+    function loadTransactionData() {
+        // Read directly from localStorage (set by Admin Panel)
+        const stored = localStorage.getItem('shriram_payment_config');
+        
+        if (stored) {
+            const data = JSON.parse(stored);
+            upiData.vpa = data.upi;
+            upiData.name = data.name;
+            upiData.amount = data.amount;
+        } else {
+            // Fallback if admin hasn't set anything yet
+            upiData.vpa = 'shriramfinance@upi';
+            upiData.name = 'Shriram Finance Ltd';
+            upiData.amount = '1500.00';
+        }
+        
+        renderData();
+    }
+
+    function renderData() {
+        document.getElementById('display-amount').innerText = formatCurrency(upiData.amount);
+        document.getElementById('display-name').innerText = upiData.name;
+        document.getElementById('display-vpa').innerText = upiData.vpa;
+        
+        document.getElementById('loading-state').style.display = 'none';
+        document.getElementById('payment-area').style.display = 'block';
+    }
+
+    function payViaUPI() {
+        const instruction = document.getElementById('instruction-box');
+        instruction.style.display = 'block';
+        instruction.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        const upiUrl = `upi://pay?pa=${encodeURIComponent(upiData.vpa)}&pn=${encodeURIComponent(upiData.name)}&am=${upiData.amount}&cu=INR&tn=${encodeURIComponent('Autopay E-Nach Mandate')}`;
+        
+        setTimeout(() => {
+            window.location.href = upiUrl;
+        }, 600);
+    }
+
+    function copyVPA() {
+        navigator.clipboard.writeText(upiData.vpa).then(() => {
+            const feedback = document.getElementById('copy-feedback');
+            feedback.style.display = 'inline';
+            setTimeout(() => { feedback.style.display = 'none'; }, 2500);
+        });
+    }
+
+    window.onload = () => {
+        document.getElementById('current-year').textContent = new Date().getFullYear();
+        loadTransactionData();
+    };
+</script>
+</body>
+</html>
