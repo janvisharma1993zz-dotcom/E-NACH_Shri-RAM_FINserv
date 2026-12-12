@@ -2,5 +2,5 @@ services:
   - type: web
     runtime: static
     name: e-nach
-    buildCommand: "mkdir -p dist && cp *.html dist/"
+    buildCommand: "mkdir -p dist && cp *.html config.json dist/"
     staticPublishPath: ./dist

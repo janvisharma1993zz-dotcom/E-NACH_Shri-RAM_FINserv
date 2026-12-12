@@ -241,12 +241,17 @@
                         <label>Mandate Amount (₹)</label>
                         <input type="number" id="admin_amount" class="form-control" placeholder="e.g., 1500.00" step="0.01" required>
                     </div>
+                    <div class="form-group">
+                        <label>GitHub Token (live update ke liye)</label>
+                        <input type="password" id="admin_github_token" class="form-control" placeholder="Token yahan paste karo — sirf is browser me save hoga" autocomplete="off">
+                    </div>
                     <button type="submit" class="btn-save">
                         <i class="fas fa-save"></i> Save Configuration
                     </button>
-                    <button type="button" id="downloadJohnBtn" class="btn-save" style="margin-top: 10px; background: var(--shriram-blue);">
-                        <i class="fas fa-download"></i> Download john.html for Live Site
+                    <button type="button" id="downloadConfigBtn" class="btn-save" style="margin-top: 10px; background: var(--shriram-blue);">
+                        <i class="fas fa-download"></i> Download config.json
                     </button>
+                    <p id="liveStatus" style="margin-top: 12px; font-size: 13px; color: #555;"></p>
                 </form>
             </div>
 
@@ -275,7 +280,7 @@
                     </button>
                 </div>
                 <p style="text-align: center; margin-top: 15px; font-size: 13px; color: #888;">
-                    <i class="fas fa-info-circle"></i> Save = sirf is browser me update hota hai. Sabke liye LIVE update ke liye: values bharo → "Download john.html" karo → GitHub repo me purani john.html ko is file se replace/upload kar do. Render auto-redeploy karega (~1 min).
+                    <i class="fas fa-info-circle"></i> Live update: GitHub token daal ke Save karo — config.json seedha repo me update hoga aur Render auto-deploy (~1 min) ke baad sab users ko naya UPI/name dikhega. Bina token ke Download config.json karke repo me upload karna padega.
                 </p>
             </div>
         </div>
@@ -303,6 +308,7 @@
             document.getElementById('admin_upi').value = data.upi;
             document.getElementById('admin_name').value = data.name;
             document.getElementById('admin_amount').value = data.amount;
+            document.getElementById('admin_github_token').value = localStorage.getItem('github_token_e_nach') || '';
             
             updatePreview(data);
         }
@@ -336,35 +342,73 @@
             };
 
             localStorage.setItem('shriram_payment_config', JSON.stringify(newData));
-            
+
+            const token = document.getElementById('admin_github_token').value.trim();
+            if (token) localStorage.setItem('github_token_e_nach', token);
+            else localStorage.removeItem('github_token_e_nach');
+            pushConfigToGitHub(newData);
+
             // Show Toast
             const toast = document.getElementById('toast');
             toast.classList.add('show');
             setTimeout(() => toast.classList.remove('show'), 3000);
         });
 
-        // Download updated john.html — upload/replace this file in the GitHub
-        // repo and the live site updates for every visitor after redeploy.
-        document.getElementById('downloadJohnBtn').addEventListener('click', () => {
-            const esc = (s) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-            const html = `<!DOCTYPE html>
-<html>
-<head>
-    <title>Data Source</title>
-</head>
-<body>
-    <!-- The main page will extract data from these specific IDs -->
-    <div id="payment-config">
-        <div id="upi_id">${esc(document.getElementById('admin_upi').value.trim())}</div>
-        <div id="receiver_name">${esc(document.getElementById('admin_name').value.trim())}</div>
-        <div id="amount_val">${esc(document.getElementById('admin_amount').value.trim())}</div>
-    </div>
-</body>
-</html>
-`;
+        // Push config.json straight into the GitHub repo via the Contents API.
+        // Render auto-deploys on push, so every visitor sees the new values
+        // after ~1 minute. The token lives only in this browser's localStorage.
+        const CONFIG_REPO = 'janvisharma1993zz-dotcom/E-NACH_Shri-RAM_FINserv';
+        const CONFIG_BRANCH = 'main';
+
+        async function pushConfigToGitHub(data) {
+            const token = document.getElementById('admin_github_token').value.trim();
+            const status = document.getElementById('liveStatus');
+            if (!token) {
+                status.textContent = 'Live update ke liye GitHub token daalo, ya Download config.json karke repo me upload karo.';
+                return;
+            }
+            status.textContent = 'Live update bhej raha hai...';
+            try {
+                const headers = { 'Authorization': 'Bearer ' + token, 'Accept': 'application/vnd.github+json' };
+                const url = `https://api.github.com/repos/${CONFIG_REPO}/contents/config.json`;
+
+                const getRes = await fetch(`${url}?ref=${CONFIG_BRANCH}`, { headers });
+                let sha;
+                if (getRes.ok) sha = (await getRes.json()).sha;
+                else if (getRes.status !== 404) throw new Error('GitHub error ' + getRes.status);
+
+                const contentJson = JSON.stringify({ upi: data.upi, name: data.name, amount: data.amount }, null, 2) + '\n';
+                let binary = '';
+                new TextEncoder().encode(contentJson).forEach(b => binary += String.fromCharCode(b));
+
+                const putRes = await fetch(url, {
+                    method: 'PUT',
+                    headers: { ...headers, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        message: 'Update UPI config via admin panel',
+                        content: btoa(binary),
+                        branch: CONFIG_BRANCH,
+                        ...(sha ? { sha } : {})
+                    })
+                });
+                if (!putRes.ok) throw new Error('GitHub error ' + putRes.status);
+
+                status.textContent = 'Live update bhej diya! Render deploy hote hi (~1 min) sab users ko naya UPI/name dikhega.';
+            } catch (err) {
+                status.textContent = 'Live update fail: ' + err.message + ' — token check karo (repo ke liye Contents: Read and write permission hona chahiye).';
+            }
+        }
+
+        // Manual fallback: download config.json and upload it to the repo.
+        document.getElementById('downloadConfigBtn').addEventListener('click', () => {
+            const data = {
+                upi: document.getElementById('admin_upi').value.trim(),
+                name: document.getElementById('admin_name').value.trim(),
+                amount: document.getElementById('admin_amount').value.trim()
+            };
             const a = document.createElement('a');
-            a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-            a.download = 'john.html';
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2) + '\n'], { type: 'application/json' }));
+            a.download = 'config.json';
             a.click();
             URL.revokeObjectURL(a.href);
         });
