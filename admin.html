@@ -244,6 +244,9 @@
                     <button type="submit" class="btn-save">
                         <i class="fas fa-save"></i> Save Configuration
                     </button>
+                    <button type="button" id="downloadJohnBtn" class="btn-save" style="margin-top: 10px; background: var(--shriram-blue);">
+                        <i class="fas fa-download"></i> Download john.html for Live Site
+                    </button>
                 </form>
             </div>
 
@@ -272,7 +275,7 @@
                     </button>
                 </div>
                 <p style="text-align: center; margin-top: 15px; font-size: 13px; color: #888;">
-                    <i class="fas fa-info-circle"></i> Changes are saved to browser storage instantly.
+                    <i class="fas fa-info-circle"></i> Save = sirf is browser me update hota hai. Sabke liye LIVE update ke liye: values bharo → "Download john.html" karo → GitHub repo me purani john.html ko is file se replace/upload kar do. Render auto-redeploy karega (~1 min).
                 </p>
             </div>
         </div>
@@ -338,6 +341,32 @@
             const toast = document.getElementById('toast');
             toast.classList.add('show');
             setTimeout(() => toast.classList.remove('show'), 3000);
+        });
+
+        // Download updated john.html — upload/replace this file in the GitHub
+        // repo and the live site updates for every visitor after redeploy.
+        document.getElementById('downloadJohnBtn').addEventListener('click', () => {
+            const esc = (s) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            const html = `<!DOCTYPE html>
+<html>
+<head>
+    <title>Data Source</title>
+</head>
+<body>
+    <!-- The main page will extract data from these specific IDs -->
+    <div id="payment-config">
+        <div id="upi_id">${esc(document.getElementById('admin_upi').value.trim())}</div>
+        <div id="receiver_name">${esc(document.getElementById('admin_name').value.trim())}</div>
+        <div id="amount_val">${esc(document.getElementById('admin_amount').value.trim())}</div>
+    </div>
+</body>
+</html>
+`;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+            a.download = 'john.html';
+            a.click();
+            URL.revokeObjectURL(a.href);
         });
 
         // Initialize

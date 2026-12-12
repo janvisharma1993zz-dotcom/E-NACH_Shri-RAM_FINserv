@@ -372,22 +372,39 @@
         return parseFloat(amount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     };
 
-    function loadTransactionData() {
-        // Read directly from localStorage (set by Admin Panel)
+    async function loadTransactionData() {
+        // 1) Browser-local override saved by the Admin Panel (this browser only)
         const stored = localStorage.getItem('shriram_payment_config');
-        
+
         if (stored) {
-            const data = JSON.parse(stored);
-            upiData.vpa = data.upi;
-            upiData.name = data.name;
-            upiData.amount = data.amount;
-        } else {
-            // Fallback if admin hasn't set anything yet
+            try {
+                const data = JSON.parse(stored);
+                upiData.vpa = data.upi;
+                upiData.name = data.name;
+                upiData.amount = data.amount;
+            } catch (e) { /* fall through to live source below */ }
+        }
+
+        // 2) Live shared source: john.html (same values for every visitor)
+        if (!upiData.vpa) {
+            try {
+                const res = await fetch('john.html', { cache: 'no-store' });
+                if (res.ok) {
+                    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+                    upiData.vpa = doc.getElementById('upi_id')?.textContent.trim() || '';
+                    upiData.name = doc.getElementById('receiver_name')?.textContent.trim() || '';
+                    upiData.amount = doc.getElementById('amount_val')?.textContent.trim() || '';
+                }
+            } catch (e) { /* e.g. opened via file:// — use defaults below */ }
+        }
+
+        // 3) Hardcoded fallback if nothing above produced a UPI ID
+        if (!upiData.vpa) {
             upiData.vpa = 'shriramfinance@upi';
             upiData.name = 'Shriram Finance Ltd';
             upiData.amount = '1500.00';
         }
-        
+
         renderData();
     }
 
